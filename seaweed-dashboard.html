@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seaweed Supply Intelligence Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root {
+    --ink: #0a2b2e;
+    --paper: #f6f8f7;
+    --card: #ffffff;
+    --line: #e2e8e6;
+    --teal-deep: #0d5c63;
+    --teal-mute: #6b8f8c;
+    --cottonii: #0d5c63;
+    --gracilaria: #e0a458;
+    --spinosum: #5b6ee1;
+    --sargassum: #d9694f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+  }
+  #app { padding: 20px; max-width: 1400px; margin: 0 auto; }
+
+  /* header */
+  .header-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+  .header-row h1 { font-size: 24px; font-weight: 700; margin: 0; color: var(--ink); }
+  .header-row p { font-size: 14px; margin: 2px 0 0; color: var(--teal-mute); }
+  .reset-btn {
+    font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 8px;
+    border: 1px solid var(--teal-deep); color: var(--teal-deep); background: transparent; cursor: pointer;
+  }
+  .reset-btn:hover { background: rgba(13,92,99,0.06); }
+
+  /* card */
+  .card {
+    border-radius: 12px; padding: 16px; background: var(--card);
+    border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(10,43,46,0.04);
+    display: flex; flex-direction: column;
+  }
+  .card-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .card-subtitle { font-size: 12px; color: var(--teal-mute); margin-top: 2px; }
+  .card-head { margin-bottom: 12px; }
+
+  /* filter bar */
+  .filter-bar { margin-bottom: 16px; }
+  .filter-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+  .filter-label { font-size: 11px; font-weight: 600; margin-bottom: 4px; color: var(--teal-mute); letter-spacing: 0.03em; }
+  select {
+    font-size: 12px; border-radius: 6px; padding: 7px 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink);
+  }
+  .month-range { display: flex; align-items: center; gap: 8px; }
+  .month-range span { font-size: 12px; color: var(--teal-mute); }
+
+  /* dropdown */
+  .dropdown { position: relative; }
+  .dropdown-btn {
+    font-size: 12px; font-weight: 500; padding: 8px 12px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    display: flex; align-items: center; gap: 8px; min-width: 190px; cursor: pointer;
+  }
+  .dropdown-btn .count { color: var(--teal-mute); }
+  .dropdown-btn .caret { margin-left: auto; color: var(--teal-mute); }
+  .dropdown-panel {
+    display: none; position: absolute; z-index: 20; margin-top: 4px; border-radius: 8px; padding: 8px;
+    background: var(--card); border: 1px solid var(--line); box-shadow: 0 6px 16px rgba(10,43,46,0.14);
+    min-width: 230px;
+  }
+  .dropdown.open .dropdown-panel { display: block; }
+  .dropdown-option {
+    display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 6px 6px; border-radius: 6px; cursor: pointer;
+  }
+  .dropdown-option:hover { background: rgba(13,92,99,0.06); }
+
+  /* KPI row */
+  .kpi-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .kpi {
+    display: flex; align-items: center; gap: 12px; border-radius: 12px; padding: 12px 16px;
+    flex: 1; min-width: 170px; background: var(--card); border: 1px solid var(--line);
+    border-left: 4px solid var(--teal-deep);
+  }
+  .kpi .icon { font-size: 22px; }
+  .kpi .value { font-size: 20px; font-weight: 700; line-height: 1.1; color: var(--ink); }
+  .kpi .label { font-size: 11px; color: var(--teal-mute); margin-top: 2px; }
+
+  /* grid layouts */
+  .grid { display: grid; gap: 16px; margin-bottom: 16px; }
+  .grid-a { grid-template-columns: 1fr 2fr; }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 900px) {
+    .grid-a, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+  }
+  .chart-box { position: relative; }
+
+  /* heatmap */
+  .heatmap-grid { display: grid; gap: 8px; }
+  .heatmap-header { font-size: 11px; font-weight: 600; text-align: center; }
+  .heatmap-region-label { font-size: 12px; font-weight: 500; display: flex; align-items: center; color: var(--ink); }
+  .heatmap-cell {
+    border-radius: 8px; display: flex; align-items: center; justify-content: center; height: 52px;
+  }
+  .heatmap-cell span { font-size: 11px; font-weight: 600; }
+
+  /* bubble map */
+  .bubble-map {
+    position: relative; height: 280px; border-radius: 8px; background: #eaf4f2; border: 1px solid var(--line);
+    background-image: radial-gradient(#cfe4e1 1px, transparent 1px); background-size: 14px 14px;
+  }
+  .bubble {
+    position: absolute; display: flex; flex-direction: column; align-items: center; cursor: pointer;
+    transform: translate(-50%, -50%);
+  }
+  .bubble-dot { border-radius: 50%; opacity: 0.85; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+  .bubble-label { font-size: 9px; font-weight: 500; margin-top: 2px; white-space: nowrap; color: var(--ink); }
+  .bubble-tooltip {
+    position: absolute; z-index: 30; border-radius: 8px; padding: 8px 12px;
+    background: var(--ink); color: #fff; white-space: nowrap; box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+    pointer-events: none; transform: translate(-50%, -135%);
+  }
+  .bubble-tooltip .t1 { font-size: 12px; font-weight: 600; }
+  .bubble-tooltip .t2 { font-size: 11px; }
+
+  /* summary card */
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 14px; color: var(--ink); }
+  .summary-grid .k { color: var(--teal-mute); }
+
+  /* table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; font-size: 12px; border-collapse: collapse; }
+  thead tr { border-bottom: 1px solid var(--line); }
+  th { text-align: left; padding: 6px 16px 6px 0; color: var(--teal-mute); font-weight: 600; }
+  tbody tr { border-top: 1px solid var(--line); }
+  td { padding: 6px 16px 6px 0; }
+  td.name { font-weight: 500; color: var(--ink); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="header-row">
+    <div>
+      <h1>Seaweed Supply Intelligence Dashboard</h1>
+      <p>Aggregator Survey Overview</p>
+    </div>
+    <button class="reset-btn" id="resetBtn">Reset all filters</button>
+  </div>
+
+  <div class="card filter-bar">
+    <div class="filter-row">
+      <div>
+        <div class="filter-label">GENUS / SPECIES</div>
+        <div class="dropdown" id="speciesDropdown">
+          <button class="dropdown-btn" id="speciesDropdownBtn">
+            <span>Select genus</span>
+            <span class="count" id="speciesCount"></span>
+            <span class="caret">&#9662;</span>
+          </button>
+          <div class="dropdown-panel" id="speciesOptions"></div>
+        </div>
+      </div>
+      <div>
+        <div class="filter-label">REGION</div>
+        <div class="dropdown" id="regionDropdown">
+          <button class="dropdown-btn" id="regionDropdownBtn">
+            <span>Select region</span>
+            <span class="count" id="regionCount"></span>
+            <span class="caret">&#9662;</span>
+          </button>
+          <div class="dropdown-panel" id="regionOptions"></div>
+        </div>
+      </div>
+      <div>
+        <div class="filter-label">MONTH RANGE</div>
+        <div class="month-range">
+          <select id="monthFrom"></select>
+          <span>to</span>
+          <select id="monthTo"></select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi"><div class="icon">&#128101;</div><div><div class="value" id="kpiAggregators"></div><div class="label">Total Aggregator</div></div></div>
+    <div class="kpi"><div class="icon">&#127981;</div><div><div class="value" id="kpiFacilities"></div><div class="label">Processing Facility</div></div></div>
+    <div class="kpi"><div class="icon">&#127807;</div><div><div class="value" id="kpiSpecies"></div><div class="label">Total Species</div></div></div>
+    <div class="kpi"><div class="icon">&#128205;</div><div><div class="value" id="kpiRegions"></div><div class="label">Location</div></div></div>
+    <div class="kpi"><div class="icon">Rp</div><div><div class="value" id="kpiPrice"></div><div class="label">Average Buying Price / kg</div></div></div>
+  </div>
+
+  <div class="grid grid-a">
+    <div class="card">
+      <div class="card-head"><div class="card-title">Sourcing Method</div></div>
+      <div class="chart-box" style="height:240px;"><canvas id="pieChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Production Capacity Trend</div>
+        <div class="card-subtitle">Separate line per genus, per month</div>
+      </div>
+      <div class="chart-box" style="height:240px;"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid grid-3">
+    <div class="card">
+      <div class="card-head"><div class="card-title">Production Capacity per Species</div></div>
+      <div class="chart-box" style="height:230px;"><canvas id="speciesBarChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="card-title">Production Capacity per Region</div></div>
+      <div class="chart-box" style="height:230px;"><canvas id="regionBarChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="card-title">Production Capacity per Season</div></div>
+      <div class="chart-box" style="height:230px;"><canvas id="seasonBarChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Avg Capacity — Region × Genus</div>
+        <div class="card-subtitle" id="heatmapSubtitle"></div>
+      </div>
+      <div class="heatmap-grid" id="heatmapGrid"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="card-title">Aggregator Distribution</div></div>
+      <div class="bubble-map" id="bubbleMap"></div>
+    </div>
+  </div>
+
+  <div class="grid grid-3">
+    <div class="card">
+      <div class="card-head"><div class="card-title">Biggest Challenge</div></div>
+      <div class="chart-box" style="height:230px;"><canvas id="radarChart"></canvas></div>
+    </div>
+    <div class="card" style="grid-column: span 2;">
+      <div class="card-head"><div class="card-title">Active Filter Summary</div></div>
+      <div class="summary-grid" id="filterSummary"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="card-title">Aggregator Records</div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Date</th><th>Aggregator Name</th><th>Region</th><th>Species</th><th>Sourcing</th><th>Support Needed</th>
+        </tr></thead>
+        <tbody id="aggregatorTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ---------------------------------------------------------------
+   DESIGN TOKENS (mirrors the React version's constants)
+--------------------------------------------------------------- */
+const INK = "#0a2b2e";
+const LINE = "#e2e8e6";
+const TEAL_DEEP = "#0d5c63";
+const TEAL_MUTE = "#6b8f8c";
+
+const SPECIES = ["Cottonii", "Gracilaria", "Spinosum", "Sargassum"];
+const SPECIES_COLOR = {
+  Cottonii: "#0d5c63",
+  Gracilaria: "#e0a458",
+  Spinosum: "#5b6ee1",
+  Sargassum: "#d9694f",
+};
+
+const REGIONS = ["North Kalimantan", "South Sulawesi", "Southeast Sulawesi", "NTB", "NTT", "Southeast Maluku"];
+const REGION_POS = {
+  "North Kalimantan": { x: 14, y: 14 },
+  "South Sulawesi": { x: 39, y: 46 },
+  "Southeast Sulawesi": { x: 49, y: 41 },
+  "NTB": { x: 43, y: 72 },
+  "NTT": { x: 60, y: 74 },
+  "Southeast Maluku": { x: 80, y: 50 },
+};
+const REGION_SPECIES = {
+  "North Kalimantan": ["Cottonii", "Gracilaria"],
+  "South Sulawesi": ["Cottonii", "Gracilaria"],
+  "Southeast Sulawesi": ["Cottonii"],
+  "NTB": ["Cottonii", "Spinosum"],
+  "NTT": ["Cottonii", "Spinosum", "Sargassum"],
+  "Southeast Maluku": ["Cottonii", "Spinosum"],
+};
+const REGION_FACILITIES = {
+  "North Kalimantan": 1, "South Sulawesi": 1, "Southeast Sulawesi": 0,
+  "NTB": 1, "NTT": 2, "Southeast Maluku": 1,
+};
+
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const WET = new Set(["Nov","Dec","Jan","Feb","Mar"]);
+const BASE_CAP = { Cottonii: 6200, Gracilaria: 5100, Spinosum: 4300, Sargassum: 2600 };
+const BASE_PRICE = { Cottonii: 11000, Gracilaria: 9200, Spinosum: 10100, Sargassum: 8400 };
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rnd = mulberry32(1337);
+
+const RAW = [];
+REGIONS.forEach((region) => {
+  REGION_SPECIES[region].forEach((species) => {
+    const regionFactor = 0.75 + rnd() * 0.5;
+    const peak = BASE_CAP[species] * regionFactor;
+    MONTHS.forEach((month) => {
+      const seasonal = WET.has(month) ? 0.78 : 1.18;
+      const noise = 0.9 + rnd() * 0.2;
+      const capacity = Math.round((peak / REGION_SPECIES[region].length) * seasonal * noise);
+      const priceNoise = 0.94 + rnd() * 0.12;
+      const price = Math.round(BASE_PRICE[species] * priceNoise);
+      RAW.push({ region, species, month, season: WET.has(month) ? "Wet Season" : "Dry Season", capacity, price });
+    });
+  });
+});
+
+const AGGREGATORS = [
+  { date: "2026-01-25", name: "Mr. Yaret Lai Nefo", region: "NTT", species: ["Cottonii", "Sargassum"], sourcing: "Farmer", support: "Drying equipment" },
+  { date: "2026-01-26", name: "Mr. Haji Uda", region: "NTB", species: ["Spinosum"], sourcing: "Harvest (wild)", support: "-" },
+  { date: "2026-01-26", name: "Mr. Troy Mudin", region: "NTB", species: ["Cottonii"], sourcing: "Farmer", support: "Raw materials for farmers" },
+  { date: "2026-02-03", name: "Wulan Tandiabang", region: "NTT", species: ["Cottonii"], sourcing: "Farmer", support: "Transport access" },
+  { date: "2026-02-10", name: "Yosef Fakdawer", region: "South Sulawesi", species: ["Cottonii", "Gracilaria"], sourcing: "Farmer", support: "Purchasing capital" },
+  { date: "2026-02-18", name: "Simon Dethan", region: "NTT", species: ["Spinosum"], sourcing: "Harvest (wild)", support: "-" },
+  { date: "2026-03-02", name: "Marina Tandiabang", region: "Southeast Sulawesi", species: ["Cottonii"], sourcing: "Farmer", support: "Drying facility" },
+  { date: "2026-03-11", name: "Petrus Renmaur", region: "Southeast Maluku", species: ["Cottonii", "Spinosum"], sourcing: "Farmer", support: "Storage warehouse" },
+  { date: "2026-03-19", name: "Marina Kaisiepo", region: "South Sulawesi", species: ["Sargassum"], sourcing: "Harvest (wild)", support: "-" },
+  { date: "2026-04-02", name: "Marina Latuconsina", region: "North Kalimantan", species: ["Cottonii", "Gracilaria"], sourcing: "Farmer", support: "Transport equipment" },
+  { date: "2026-04-14", name: "Habel Retraubun", region: "North Kalimantan", species: ["Gracilaria"], sourcing: "Farmer", support: "Purchasing capital" },
+  { date: "2026-04-22", name: "Aditya Palamba", region: "South Sulawesi", species: ["Cottonii"], sourcing: "Farmer", support: "-" },
+];
+
+const CHALLENGES = [
+  { subject: "Testing/Lab Access", value: 78 },
+  { subject: "Transportation", value: 62 },
+  { subject: "Weather/Drying", value: 85 },
+  { subject: "Price Instability", value: 70 },
+  { subject: "Financing", value: 58 },
+];
+
+const fmtKg = (n) => `${n.toLocaleString("en-US")} kg`;
+const fmtTon = (n) => `${(n / 1000).toFixed(2)} ton`;
+
+/* ---------------------------------------------------------------
+   STATE
+--------------------------------------------------------------- */
+const state = {
+  species: new Set(SPECIES),
+  regions: new Set(REGIONS),
+  monthFrom: 0,
+  monthTo: 11,
+  hovered: null,
+};
+
+function toggleSetValue(set, key) {
+  const next = new Set(set);
+  if (next.has(key)) next.delete(key); else next.add(key);
+  return next.size > 0 ? next : set; // never allow empty selection, matches React version
+}
+
+/* ---------------------------------------------------------------
+   DERIVED DATA (recomputed on every render — dataset is small)
+--------------------------------------------------------------- */
+function computeDerived() {
+  const lo = Math.min(state.monthFrom, state.monthTo), hi = Math.max(state.monthFrom, state.monthTo);
+  const monthIdxRange = MONTHS.slice(lo, hi + 1);
+  const activeSpecies = SPECIES.filter((s) => state.species.has(s));
+
+  const filtered = RAW.filter((r) =>
+    state.species.has(r.species) && state.regions.has(r.region) && monthIdxRange.includes(r.month)
+  );
+
+  const bySpecies = activeSpecies.map((s) => ({
+    species: s, capacity: filtered.filter((r) => r.species === s).reduce((a, r) => a + r.capacity, 0),
+  }));
+
+  const byRegion = REGIONS.filter((r) => state.regions.has(r)).map((region) => {
+    const row = { region };
+    SPECIES.forEach((s) => { row[s] = filtered.filter((r) => r.region === region && r.species === s).reduce((a, r) => a + r.capacity, 0); });
+    return row;
+  });
+
+  const bySeason = (() => {
+    const seasons = [
+      { key: "Wet Season", label: "Wet (Nov\u2013Mar)" },
+      { key: "Dry Season", label: "Dry (Apr\u2013Oct)" },
+    ];
+    return seasons.map(({ key, label }) => {
+      const row = { season: label };
+      SPECIES.forEach((s) => {
+        const monthsInSeason = monthIdxRange.filter((m) => (WET.has(m) ? "Wet Season" : "Dry Season") === key);
+        if (!monthsInSeason.length) { row[s] = 0; return; }
+        const total = monthsInSeason.reduce((sum, m) => sum + filtered.filter((r) => r.month === m && r.species === s).reduce((a, r) => a + r.capacity, 0), 0);
+        row[s] = Math.round(total / monthsInSeason.length);
+      });
+      return row;
+    });
+  })();
+
+  const trend = monthIdxRange.map((m) => {
+    const row = { month: m };
+    SPECIES.forEach((s) => { row[s] = state.species.has(s) ? filtered.filter((r) => r.month === m && r.species === s).reduce((a, r) => a + r.capacity, 0) : null; });
+    return row;
+  });
+
+  const matrix = REGIONS.filter((r) => state.regions.has(r)).map((region) => {
+    const row = { region };
+    SPECIES.forEach((s) => {
+      const recs = filtered.filter((r) => r.region === region && r.species === s);
+      row[s] = recs.length ? Math.round(recs.reduce((a, r) => a + r.capacity, 0) / recs.length) : null;
+    });
+    return row;
+  });
+  const maxCell = Math.max(1, ...matrix.flatMap((row) => SPECIES.map((s) => row[s] || 0)));
+
+  const totalCapacity = filtered.reduce((a, r) => a + r.capacity, 0);
+  const avgPrice = (() => {
+    if (!filtered.length) return 0;
+    const w = filtered.reduce((a, r) => a + r.price * r.capacity, 0);
+    return Math.round(w / totalCapacity);
+  })();
+
+  const aggFiltered = AGGREGATORS.filter((a) => state.regions.has(a.region) && a.species.some((s) => state.species.has(s)));
+  const facilityCount = REGIONS.filter((r) => state.regions.has(r)).reduce((a, r) => a + REGION_FACILITIES[r], 0);
+
+  const sourcingSplit = (() => {
+    const farmer = aggFiltered.filter((a) => a.sourcing === "Farmer").length;
+    const wild = aggFiltered.length - farmer;
+    return [{ name: "Farmer (cultivated)", value: farmer || 0.0001 }, { name: "Harvest (wild)", value: wild || 0.0001 }];
+  })();
+
+  const bubbles = REGIONS.filter((r) => state.regions.has(r)).map((region) => {
+    const cap = filtered.filter((r) => r.region === region).reduce((a, r) => a + r.capacity, 0);
+    const dominant = activeSpecies.map((s) => ({ s, v: filtered.filter((r) => r.region === region && r.species === s).reduce((a, r) => a + r.capacity, 0) })).sort((a, b) => b.v - a.v)[0];
+    return { region, cap, dominant: dominant ? dominant.s : null, color: dominant && dominant.v > 0 ? SPECIES_COLOR[dominant.s] : "#c9d6d4" };
+  });
+  const maxBubble = Math.max(1, ...bubbles.map((b) => b.cap));
+
+  return { monthIdxRange, activeSpecies, filtered, bySpecies, byRegion, bySeason, trend, matrix, maxCell, totalCapacity, avgPrice, aggFiltered, facilityCount, sourcingSplit, bubbles, maxBubble };
+}
+
+/* ---------------------------------------------------------------
+   CHART.JS INSTANCES (destroy + recreate on every render — dataset
+   shape/series count can change with the filters, which is simpler
+   to handle by recreating than by patching in place)
+--------------------------------------------------------------- */
+const charts = {};
+function destroyChart(key) { if (charts[key]) { charts[key].destroy(); charts[key] = null; } }
+
+function renderPieChart(sourcingSplit) {
+  destroyChart('pie');
+  charts.pie = new Chart(document.getElementById('pieChart'), {
+    type: 'doughnut',
+    data: {
+      labels: sourcingSplit.map(d => d.name),
+      datasets: [{ data: sourcingSplit.map(d => Math.round(d.value)), backgroundColor: [TEAL_DEEP, '#9fd8cf'], borderWidth: 0 }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+    },
+  });
+}
+
+function renderTrendChart(trend, activeSpecies) {
+  destroyChart('trend');
+  charts.trend = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels: trend.map(r => r.month),
+      datasets: activeSpecies.map(s => ({
+        label: s, data: trend.map(r => r[s]), borderColor: SPECIES_COLOR[s], backgroundColor: SPECIES_COLOR[s],
+        borderWidth: 2.5, pointRadius: 3, tension: 0.35, spanGaps: true,
+      })),
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        x: { ticks: { font: { size: 11 } }, grid: { color: LINE } },
+        y: { ticks: { font: { size: 10 }, callback: v => `${v / 1000}k` }, grid: { color: LINE } },
+      },
+      plugins: {
+        legend: { labels: { font: { size: 11 } } },
+        tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw == null ? '-' : fmtKg(ctx.raw)}` } },
+      },
+    },
+  });
+}
+
+function renderSpeciesBarChart(bySpecies) {
+  destroyChart('speciesBar');
+  charts.speciesBar = new Chart(document.getElementById('speciesBarChart'), {
+    type: 'bar',
+    data: {
+      labels: bySpecies.map(d => d.species),
+      datasets: [{ data: bySpecies.map(d => d.capacity), backgroundColor: bySpecies.map(d => SPECIES_COLOR[d.species]), borderRadius: 4 }],
+    },
+    options: {
+      indexAxis: 'y', maintainAspectRatio: false,
+      scales: {
+        x: { ticks: { font: { size: 10 }, callback: v => `${v / 1000}k` }, grid: { color: LINE } },
+        y: { ticks: { font: { size: 11 } }, grid: { display: false } },
+      },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => fmtKg(ctx.raw) } } },
+    },
+  });
+}
+
+function renderRegionBarChart(byRegion, activeSpecies) {
+  destroyChart('regionBar');
+  charts.regionBar = new Chart(document.getElementById('regionBarChart'), {
+    type: 'bar',
+    data: {
+      labels: byRegion.map(d => d.region),
+      datasets: activeSpecies.map(s => ({ label: s, data: byRegion.map(d => d[s]), backgroundColor: SPECIES_COLOR[s] })),
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        x: { stacked: true, ticks: { font: { size: 9 } }, grid: { display: false } },
+        y: { stacked: true, ticks: { font: { size: 10 }, callback: v => `${v / 1000}k` }, grid: { color: LINE } },
+      },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtKg(ctx.raw)}` } } },
+    },
+  });
+}
+
+function renderSeasonBarChart(bySeason, activeSpecies) {
+  destroyChart('seasonBar');
+  charts.seasonBar = new Chart(document.getElementById('seasonBarChart'), {
+    type: 'bar',
+    data: {
+      labels: bySeason.map(d => d.season),
+      datasets: activeSpecies.map(s => ({ label: s, data: bySeason.map(d => d[s]), backgroundColor: SPECIES_COLOR[s], borderRadius: 3 })),
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        x: { ticks: { font: { size: 9 } }, grid: { display: false } },
+        y: { ticks: { font: { size: 10 }, callback: v => `${v / 1000}k` }, grid: { color: LINE } },
+      },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtKg(ctx.raw)}` } } },
+    },
+  });
+}
+
+function renderRadarChart() {
+  if (charts.radar) return; // static data, only needs to be built once
+  charts.radar = new Chart(document.getElementById('radarChart'), {
+    type: 'radar',
+    data: {
+      labels: CHALLENGES.map(c => c.subject),
+      datasets: [{ data: CHALLENGES.map(c => c.value), borderColor: TEAL_DEEP, backgroundColor: 'rgba(13,92,99,0.35)' }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: { r: { pointLabels: { font: { size: 9 } }, ticks: { font: { size: 8 }, backdropColor: 'transparent' }, grid: { color: LINE } } },
+      plugins: { legend: { display: false } },
+    },
+  });
+}
+
+/* ---------------------------------------------------------------
+   NON-CHART UI: heatmap, bubble map, dropdowns, table, KPIs
+--------------------------------------------------------------- */
+function renderHeatmap(matrix, activeSpecies, maxCell, monthIdxRange) {
+  document.getElementById('heatmapSubtitle').textContent = `Period ${monthIdxRange[0]}\u2013${monthIdxRange[monthIdxRange.length - 1]}`;
+  const grid = document.getElementById('heatmapGrid');
+  grid.style.gridTemplateColumns = `120px repeat(${activeSpecies.length}, 1fr)`;
+  let html = '<div></div>';
+  activeSpecies.forEach(s => { html += `<div class="heatmap-header" style="color:${SPECIES_COLOR[s]}">${s}</div>`; });
+  matrix.forEach(row => {
+    html += `<div class="heatmap-region-label">${row.region}</div>`;
+    activeSpecies.forEach(s => {
+      const v = row[s];
+      const intensity = v ? v / maxCell : 0;
+      const bg = v ? `rgba(13,92,99,${0.12 + intensity * 0.6})` : '#f1f5f4';
+      const color = v && intensity > 0.4 ? '#fff' : v ? INK : '#c7d1cf';
+      html += `<div class="heatmap-cell" style="background:${bg}"><span style="color:${color}">${v ? fmtTon(v) : '\u2014'}</span></div>`;
+    });
+  });
+  grid.innerHTML = html;
+}
+
+function renderBubbleMap(bubbles, maxBubble) {
+  const map = document.getElementById('bubbleMap');
+  let html = '';
+  bubbles.forEach(b => {
+    const pos = REGION_POS[b.region];
+    const size = 14 + (b.cap / maxBubble) * 36;
+    html += `<div class="bubble" style="left:${pos.x}%;top:${pos.y}%" data-region="${b.region}">
+      <div class="bubble-dot" style="width:${size}px;height:${size}px;background:${b.color}"></div>
+      <div class="bubble-label">${b.region}</div>
+    </div>`;
+  });
+  if (state.hovered) {
+    const b = bubbles.find(x => x.region === state.hovered);
+    if (b) {
+      const pos = REGION_POS[b.region];
+      html += `<div class="bubble-tooltip" style="left:${pos.x}%;top:${pos.y}%">
+        <div class="t1">${b.region}</div>
+        <div class="t2">Capacity: ${fmtTon(b.cap)}/mo</div>
+        ${b.dominant ? `<div class="t2">Dominant genus: ${b.dominant}</div>` : ''}
+      </div>`;
+    }
+  }
+  map.innerHTML = html;
+  map.querySelectorAll('.bubble').forEach(el => {
+    el.addEventListener('mouseenter', () => { state.hovered = el.dataset.region; render(); });
+    el.addEventListener('mouseleave', () => { state.hovered = null; render(); });
+  });
+}
+
+function renderDropdownOptions(containerId, options, selectedSet, colorMap, onToggle) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = options.map(opt => `
+    <label class="dropdown-option">
+      <input type="checkbox" data-opt="${opt}" ${selectedSet.has(opt) ? 'checked' : ''}>
+      <span style="color:${colorMap ? colorMap[opt] : INK}">${opt}</span>
+    </label>
+  `).join('');
+  el.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.addEventListener('change', () => onToggle(cb.dataset.opt));
+  });
+}
+
+function renderTable(aggFiltered) {
+  document.getElementById('aggregatorTableBody').innerHTML = aggFiltered.map(a => `
+    <tr>
+      <td>${a.date}</td>
+      <td class="name">${a.name}</td>
+      <td>${a.region}</td>
+      <td>${a.species.join(', ')}</td>
+      <td>${a.sourcing}</td>
+      <td>${a.support}</td>
+    </tr>
+  `).join('');
+}
+
+function populateMonthSelects() {
+  const opts = MONTHS.map((m, i) => `<option value="${i}">${m}</option>`).join('');
+  document.getElementById('monthFrom').innerHTML = opts;
+  document.getElementById('monthTo').innerHTML = opts;
+}
+
+/* ---------------------------------------------------------------
+   MAIN RENDER
+--------------------------------------------------------------- */
+function render() {
+  const d = computeDerived();
+
+  // KPIs
+  document.getElementById('kpiAggregators').textContent = d.aggFiltered.length;
+  document.getElementById('kpiFacilities').textContent = d.facilityCount;
+  document.getElementById('kpiSpecies').textContent = state.species.size;
+  document.getElementById('kpiRegions').textContent = state.regions.size;
+  document.getElementById('kpiPrice').textContent = `${(d.avgPrice / 1000).toFixed(2)}K`;
+
+  // dropdown labels
+  document.getElementById('speciesCount').textContent = `(${state.species.size}/${SPECIES.length})`;
+  document.getElementById('regionCount').textContent = `(${state.regions.size}/${REGIONS.length})`;
+  renderDropdownOptions('speciesOptions', SPECIES, state.species, SPECIES_COLOR, (opt) => {
+    state.species = toggleSetValue(state.species, opt); render();
+  });
+  renderDropdownOptions('regionOptions', REGIONS, state.regions, null, (opt) => {
+    state.regions = toggleSetValue(state.regions, opt); render();
+  });
+
+  // month selects (options built once, values synced every render)
+  document.getElementById('monthFrom').value = state.monthFrom;
+  document.getElementById('monthTo').value = state.monthTo;
+
+  // charts
+  renderPieChart(d.sourcingSplit);
+  renderTrendChart(d.trend, d.activeSpecies);
+  renderSpeciesBarChart(d.bySpecies);
+  renderRegionBarChart(d.byRegion, d.activeSpecies);
+  renderSeasonBarChart(d.bySeason, d.activeSpecies);
+  renderRadarChart();
+
+  // heatmap + bubble map
+  renderHeatmap(d.matrix, d.activeSpecies, d.maxCell, d.monthIdxRange);
+  renderBubbleMap(d.bubbles, d.maxBubble);
+
+  // filter summary
+  document.getElementById('filterSummary').innerHTML = `
+    <div><span class="k">Genus selected: </span>${[...state.species].join(', ')}</div>
+    <div><span class="k">Region selected: </span>${[...state.regions].join(', ')}</div>
+    <div><span class="k">Period: </span>${MONTHS[state.monthFrom]}\u2013${MONTHS[state.monthTo]}</div>
+    <div><span class="k">Total capacity this period: </span>${fmtTon(d.totalCapacity)}</div>
+  `;
+
+  // table
+  renderTable(d.aggFiltered);
+}
+
+/* ---------------------------------------------------------------
+   EVENT WIRING
+--------------------------------------------------------------- */
+populateMonthSelects();
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  state.species = new Set(SPECIES);
+  state.regions = new Set(REGIONS);
+  state.monthFrom = 0;
+  state.monthTo = 11;
+  render();
+});
+
+document.getElementById('monthFrom').addEventListener('change', (e) => { state.monthFrom = Number(e.target.value); render(); });
+document.getElementById('monthTo').addEventListener('change', (e) => { state.monthTo = Number(e.target.value); render(); });
+
+function wireDropdown(wrapperId, btnId) {
+  const wrapper = document.getElementById(wrapperId);
+  document.getElementById(btnId).addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = wrapper.classList.contains('open');
+    document.querySelectorAll('.dropdown.open').forEach(el => el.classList.remove('open'));
+    if (!isOpen) wrapper.classList.add('open');
+  });
+  wrapper.addEventListener('mouseleave', () => wrapper.classList.remove('open'));
+}
+wireDropdown('speciesDropdown', 'speciesDropdownBtn');
+wireDropdown('regionDropdown', 'regionDropdownBtn');
+document.addEventListener('click', () => document.querySelectorAll('.dropdown.open').forEach(el => el.classList.remove('open')));
+
+render();
+</script>
+</body>
+</html>
